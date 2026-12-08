@@ -3,7 +3,8 @@ import { cn } from '@/lib/utils'
 import type { BeadColumn } from '@/lib/types'
 
 interface StatusColumnHeaderProps {
-  column: BeadColumn
+  /** Built-in column whose colours the header uses. */
+  tone: BeadColumn
   label: string
   count: number
   className?: string
@@ -24,7 +25,7 @@ const COUNT_CLASS: Record<BeadColumn, string> = {
 }
 
 export function StatusColumnHeader({
-  column,
+  tone,
   label,
   count,
   className,
@@ -37,7 +38,7 @@ export function StatusColumnHeader({
       )}
     >
       <span
-        className={cn('size-[7px] shrink-0 rounded-full', DOT_CLASS[column])}
+        className={cn('size-[7px] shrink-0 rounded-full', DOT_CLASS[tone])}
         aria-hidden="true"
       />
       <h2 className="truncate text-body font-semibold tracking-[-0.005em] text-foreground">
@@ -46,7 +47,7 @@ export function StatusColumnHeader({
       <span
         className={cn(
           'ml-auto font-mono text-xs font-medium tabular-nums',
-          COUNT_CLASS[column],
+          COUNT_CLASS[tone],
         )}
       >
         {count}

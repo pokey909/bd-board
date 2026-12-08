@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest'
 
-import { groupBeadLinks, isEpic, mapStatus } from './types'
+import {
+  boardColumnOf,
+  boardColumns,
+  groupBeadLinks,
+  groupByBoardColumn,
+  isEpic,
+  mapStatus,
+} from './types'
 
 describe('mapStatus', () => {
   it('maps known bd statuses to board columns', () => {
@@ -102,5 +109,124 @@ describe('groupBeadLinks', () => {
       blocking: [],
       related: [],
     })
+  })
+})
+
+describe('boardColumns', () => {
+  const custom = [
+    { name: 'in_stack', category: 'wip' as const },
+    { name: 'in_review', category: 'active' as const },
+    { name: 'shipped', category: 'done' as const },
+  ]
+
+  it('is the built-in columns when no custom status is shown as a lane', () => {
+    expect(boardColumns().map((c) => c.key)).toEqual([
+      'open',
+      'in_progress',
+      'blocked',
+      'closed',
+    ])
+    expect(boardColumns(custom).map((c) => c.key)).toEqual([
+      'open',
+      'in_progress',
+      'blocked',
+      'closed',
+    ])
+  })
+
+  it('places shown custom statuses after In progress, in status.custom order', () => {
+    const columns = boardColumns(custom, ['shipped', 'in_stack'])
+    expect(columns.map((c) => c.key)).toEqual([
+      'open',
+      'in_progress',
+      'in_stack',
+      'shipped',
+      'blocked',
+      'closed',
+    ])
+    expect(columns[2]).toEqual({
+      key: 'in_stack',
+      label: 'In stack',
+      tone: 'in_progress',
+      category: 'wip',
+    })
+    expect(columns[3].tone).toBe('closed')
+  })
+
+  it('ignores picks that are not custom statuses, built-in names and repeats', () => {
+    const columns = boardColumns(
+      [
+        { name: 'in_stack', category: 'wip' },
+        { name: 'in_stack', category: 'active' },
+        { name: 'deferred', category: 'frozen' },
+      ],
+      ['in_stack', 'deferred', 'gone'],
+    )
+    expect(columns.map((c) => c.key)).toEqual([
+      'open',
+      'in_progress',
+      'in_stack',
+      'blocked',
+      'closed',
+    ])
+    expect(columns[2].category).toBe('wip')
+  })
+})
+
+describe('boardColumnOf', () => {
+  const columns = boardColumns(
+    [{ name: 'in_stack', category: 'wip' }],
+    ['in_stack'],
+  )
+
+  it('puts a custom status with a lane into its own column', () => {
+    expect(
+      boardColumnOf({ status: 'in_stack', status_category: 'wip' }, columns),
+    ).toBe('in_stack')
+    // An optimistic move may not know the category yet.
+    expect(boardColumnOf({ status: 'in_stack' }, columns)).toBe('in_stack')
+  })
+
+  it('falls back to the category column for a custom status without a lane', () => {
+    expect(
+      boardColumnOf(
+        { status: 'in_stack', status_category: 'wip' },
+        boardColumns(),
+      ),
+    ).toBe('in_progress')
+    expect(
+      boardColumnOf(
+        { status: 'in_review', status_category: 'active' },
+        columns,
+      ),
+    ).toBe('open')
+  })
+
+  it('keeps built-in statuses in their usual columns', () => {
+    expect(boardColumnOf({ status: 'blocked' }, columns)).toBe('blocked')
+    expect(boardColumnOf({ status: 'hooked' }, columns)).toBe('in_progress')
+    expect(boardColumnOf({ status: 'deferred' }, columns)).toBe('open')
+  })
+})
+
+describe('groupByBoardColumn', () => {
+  it('gives every column a list and sorts each one', () => {
+    const columns = boardColumns(
+      [{ name: 'in_stack', category: 'wip' }],
+      ['in_stack'],
+    )
+    const grouped = groupByBoardColumn(
+      [
+        { id: 'b', status: 'in_stack', status_category: 'wip' as const },
+        { id: 'a', status: 'in_stack', status_category: 'wip' as const },
+        { id: 'c', status: 'in_progress' },
+      ],
+      columns,
+      (x, y) => x.id.localeCompare(y.id),
+    )
+    expect(Object.keys(grouped)).toEqual(columns.map((c) => c.key))
+    expect(grouped.in_stack.map((b) => b.id)).toEqual(['a', 'b'])
+    expect(grouped.in_progress.map((b) => b.id)).toEqual(['c'])
+    expect(grouped.open).toEqual([])
   })
 })

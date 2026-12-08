@@ -66,6 +66,8 @@ interface BoardHeaderProps {
   snoozedCount: number
   onCreate: () => void
   liveIndicator: React.ReactNode
+  /** Shown left of the Priority filter, e.g. the Lanes button. */
+  lanesControl?: React.ReactNode
 }
 
 const VIEWS: { key: BoardView; label: string; icon: LucideIcon }[] = [
@@ -132,6 +134,7 @@ export function BoardHeader({
   snoozedCount,
   onCreate,
   liveIndicator,
+  lanesControl,
 }: BoardHeaderProps) {
   function togglePriority(p: number, checked: boolean) {
     setPriorities(
@@ -218,6 +221,7 @@ export function BoardHeader({
 
         <div className="ml-auto flex flex-wrap items-center gap-2">
           {liveIndicator}
+          {lanesControl}
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button

@@ -596,6 +596,7 @@ export function ViewPage({
                 <KanbanColumn
                   key={c.key}
                   column={c.key}
+                  tone={c.key}
                   label={c.label}
                   beads={group.beads.filter(
                     (b) => mapStatus(b).column === c.key,

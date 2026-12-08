@@ -120,6 +120,25 @@ describe('server input validation', () => {
     ).toThrow('Status is invalid')
   })
 
+  it('accepts a custom status name for a status update', () => {
+    expect(
+      parseStatusUpdateInput({
+        project: 'bd-board',
+        id: 'bd-board-a2k',
+        status: 'in_stack',
+      }),
+    ).toEqual({ project: 'bd-board', id: 'bd-board-a2k', status: 'in_stack' })
+    for (const status of ['-x', 'In_Stack', 'in stack', '', 'deferred']) {
+      expect(() =>
+        parseStatusUpdateInput({
+          project: 'bd-board',
+          id: 'bd-board-a2k',
+          status,
+        }),
+      ).toThrow('Status is invalid')
+    }
+  })
+
   it('requires non-empty comments', () => {
     expect(
       parseCommentInput({

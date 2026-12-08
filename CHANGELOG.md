@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Status lanes.** A **Lanes** button left of the Priority filter opens a dialog to pick which custom statuses (`status.custom`) get their own board column, placed after In progress in `status.custom` order. Lanes apply to the status, epic and priority boards and to the list grouped by status; dragging a card onto a lane sets that status. The choice is stored per project in the browser. Custom statuses without a lane keep landing in the column of their category.
+
 ## [0.2.0] - 2026-11-12
 
 ### Added

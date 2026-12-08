@@ -8,10 +8,26 @@ import { Button } from '@/components/ui/button'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { cn } from '@/lib/utils'
 
+import type { CSSProperties } from 'react'
 import type { Bead, BeadColumn } from '@/lib/types'
 
+/**
+ * Grid classes for a row of board columns; pair with `boardGridStyle`. One
+ * column on small screens, two on medium, all of them side by side on wide.
+ */
+export const BOARD_GRID_CLASS =
+  'grid grid-cols-1 md:grid-cols-2 xl:grid-cols-[repeat(var(--board-cols),minmax(0,1fr))]'
+
+/** Sets how many columns `BOARD_GRID_CLASS` lays out side by side. */
+export function boardGridStyle(count: number): CSSProperties {
+  return { '--board-cols': count } as CSSProperties
+}
+
 interface KanbanColumnProps {
-  column: BeadColumn
+  /** Column key; also the drop target id. */
+  column: string
+  /** Built-in column whose colours the header uses. */
+  tone: BeadColumn
   label: string
   beads: Bead[]
   onOpen: (bead: Bead) => void
@@ -23,6 +39,7 @@ interface KanbanColumnProps {
 
 export function KanbanColumn({
   column,
+  tone,
   label,
   beads,
   onOpen,
@@ -43,7 +60,7 @@ export function KanbanColumn({
   return (
     <div data-column={column} className="flex h-full min-h-0 min-w-0 flex-col">
       <StatusColumnHeader
-        column={column}
+        tone={tone}
         label={label}
         count={beads.length}
         className="mb-3"

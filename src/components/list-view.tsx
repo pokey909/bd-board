@@ -5,8 +5,14 @@ import { Check } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { PriorityBadge } from '@/components/priority-badge'
-import { isEpic, mapStatus, statusText } from '@/lib/types'
-import type { Bead } from '@/lib/types'
+import {
+  BUILT_IN_BOARD_COLUMNS,
+  boardColumnOf,
+  isEpic,
+  mapStatus,
+  statusText,
+} from '@/lib/types'
+import type { Bead, BoardColumn } from '@/lib/types'
 import { isGate } from '@/lib/lease'
 import { dueState } from '@/lib/schedule'
 import { relativeDate } from '@/lib/time'
@@ -35,14 +41,6 @@ export interface ListGroup {
 
 const NO_EPIC = '__none__'
 
-const STATUS_ORDER = ['open', 'in_progress', 'blocked', 'closed'] as const
-const STATUS_LABEL: Record<(typeof STATUS_ORDER)[number], string> = {
-  open: 'Open',
-  in_progress: 'In progress',
-  blocked: 'Blocked',
-  closed: 'Closed',
-}
-
 /**
  * Filters and groups beads for the list view. Gates are excluded by the
  * caller, like on the board. Order is the flattened group order, which is
@@ -54,12 +52,15 @@ export function listGroups({
   groupBy,
   sort,
   now,
+  columns = BUILT_IN_BOARD_COLUMNS,
 }: {
   beads: Bead[]
   filters: ListFilters
   groupBy: ListGroupBy
   sort: SortKey
   now: Date
+  /** Board columns; status groups follow them, custom status lanes included. */
+  columns?: readonly BoardColumn[]
 }): ListGroup[] {
   // Same rules as the board lanes: epics are group headers, never rows.
   const epicIds = new Set(beads.filter(isEpic).map((e) => e.id))
@@ -97,11 +98,15 @@ export function listGroups({
   }
 
   if (groupBy === 'status') {
-    return STATUS_ORDER.map((column) => ({
-      key: column,
-      label: STATUS_LABEL[column],
-      beads: sorted(work.filter((b) => mapStatus(b).column === column)),
-    })).filter((g) => g.beads.length > 0)
+    return columns
+      .map((column) => ({
+        key: column.key,
+        label: column.label,
+        beads: sorted(
+          work.filter((b) => boardColumnOf(b, columns) === column.key),
+        ),
+      }))
+      .filter((g) => g.beads.length > 0)
   }
 
   const orphans = work.filter((b) => !b.parent || !epicIds.has(b.parent))

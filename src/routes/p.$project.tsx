@@ -26,7 +26,13 @@ import type { ListGroupBy } from '@/components/list-view'
 import { BulkActionBar } from '@/components/bulk-action-bar'
 import { labelCounts } from '@/lib/labels'
 import { toggleSelection } from '@/lib/selection'
-import { KanbanColumn } from '@/components/kanban-column'
+import {
+  BOARD_GRID_CLASS,
+  KanbanColumn,
+  boardGridStyle,
+} from '@/components/kanban-column'
+import { ConfigureLanesButton } from '@/components/configure-lanes-dialog'
+import { useBoardColumns } from '@/hooks/use-board-columns'
 import { BeadCard } from '@/components/bead-card'
 import { BeadDetailModal } from '@/components/bead-detail-modal'
 import { CloseBeadDialog } from '@/components/close-bead-dialog'
@@ -50,10 +56,10 @@ import {
   readyExplainFn,
   updateBeadStatusFn,
 } from '@/lib/server'
-import { COLUMNS, isEpic, mapStatus } from '@/lib/types'
+import { COLUMNS, boardColumnOf, groupByBoardColumn, isEpic } from '@/lib/types'
 import { boardRefetchMs, knowledgeRefetchMs } from '@/lib/polling'
 import { beadMatches, compareBeads } from '@/lib/sort'
-import { toErrorMessage } from '@/lib/utils'
+import { cn, toErrorMessage } from '@/lib/utils'
 import { claimErrorMessage } from '@/lib/ready'
 import { getStoredIdentity } from '@/lib/identity'
 import { closeRefusalReason } from '@/lib/close-policy'
@@ -71,7 +77,7 @@ import { ReadyView } from '@/components/ready-view'
 import type { DragEndEvent, DragOverEvent, DragStartEvent } from '@dnd-kit/core'
 import type { BoardView, ProjectTab } from '@/components/board-header'
 import type { SortKey } from '@/lib/sort'
-import type { Bead, BeadColumn } from '@/lib/types'
+import type { Bead } from '@/lib/types'
 
 interface BoardSearch {
   bead?: string
@@ -188,15 +194,6 @@ export const Route = createFileRoute('/p/$project')({
   component: BoardPage,
 })
 
-const COLUMN_LABEL: Record<BeadColumn, string> = {
-  open: 'Open',
-  in_progress: 'In progress',
-  blocked: 'Blocked',
-  closed: 'Closed',
-}
-
-const COLUMN_KEYS: BeadColumn[] = ['open', 'in_progress', 'blocked', 'closed']
-
 function BoardPage() {
   const { project } = Route.useParams()
   const boardSearch = Route.useSearch()
@@ -208,7 +205,7 @@ function BoardPage() {
 
   const [createOpen, setCreateOpen] = useState(false)
   const [activeBead, setActiveBead] = useState<Bead | null>(null)
-  const [overColumn, setOverColumn] = useState<BeadColumn | null>(null)
+  const [overColumn, setOverColumn] = useState<string | null>(null)
   const [closing, setClosing] = useState<{
     beads: Bead[]
     refusal?: string
@@ -255,6 +252,8 @@ function BoardPage() {
   )
 
   const feed = useBeadFeed(project)
+  const boardCols = useBoardColumns(project)
+  const boardColumnList = boardCols.columns
 
   const beadsQuery = useQuery({
     queryKey: ['beads', project],
@@ -336,18 +335,10 @@ function BoardPage() {
     }
   }, [beads, snoozed])
 
-  const columns = useMemo(() => {
-    const grouped: Record<BeadColumn, Bead[]> = {
-      open: [],
-      in_progress: [],
-      blocked: [],
-      closed: [],
-    }
-    for (const bead of filtered) grouped[mapStatus(bead).column].push(bead)
-    const compare = compareBeads(sort)
-    for (const key of COLUMN_KEYS) grouped[key].sort(compare)
-    return grouped
-  }, [filtered, sort])
+  const columns = useMemo(
+    () => groupByBoardColumn(filtered, boardColumnList, compareBeads(sort)),
+    [filtered, boardColumnList, sort],
+  )
 
   const selected = beadParam ? (beadsById.get(beadParam) ?? null) : null
   const modalOpen = beadParam !== undefined
@@ -413,6 +404,7 @@ function BoardPage() {
         groupBy: listGroupBy,
         sort,
         now: new Date(),
+        columns: boardColumnList,
       }),
     [
       beads,
@@ -424,6 +416,7 @@ function BoardPage() {
       snoozed,
       listGroupBy,
       sort,
+      boardColumnList,
     ],
   )
   const listOrder = useMemo(() => flattenOrder(listData), [listData])
@@ -568,15 +561,21 @@ function BoardPage() {
     },
   })
 
-  async function applyDrop(activeId: string, toColumn: BeadColumn) {
+  async function applyDrop(activeId: string, toColumn: string) {
     const previous = queryClient.getQueryData<Bead[]>(['beads', project])
     const bead = (previous ?? beads).find((b) => b.id === activeId)
-    if (!bead || mapStatus(bead).column === toColumn) return
+    if (!bead || boardColumnOf(bead, boardColumnList) === toColumn) return
+    // A custom status column carries its category; built-in ones carry none.
+    const category = boardColumnList.find((c) => c.key === toColumn)?.category
 
     queryClient.setQueryData<Bead[]>(['beads', project], (old) =>
-      (old ?? []).map((b) =>
-        b.id === activeId ? { ...b, status: toColumn } : b,
-      ),
+      (old ?? []).map((b) => {
+        if (b.id !== activeId) return b
+        const { status_category: _previous, ...rest } = b
+        return category
+          ? { ...rest, status: toColumn, status_category: category }
+          : { ...rest, status: toColumn }
+      }),
     )
     try {
       await updateBeadStatusFn({
@@ -610,10 +609,10 @@ function BoardPage() {
     }
   }
 
-  function columnOfId(id: string): BeadColumn | null {
-    if ((COLUMN_KEYS as string[]).includes(id)) return id as BeadColumn
+  function columnOfId(id: string): string | null {
+    if (boardColumnList.some((c) => c.key === id)) return id
     const bead = beadsById.get(id)
-    return bead ? mapStatus(bead).column : null
+    return bead ? boardColumnOf(bead, boardColumnList) : null
   }
 
   function onDragStart(event: DragStartEvent) {
@@ -676,6 +675,14 @@ function BoardPage() {
           onCreate={() => setCreateOpen(true)}
           liveIndicator={
             <LiveUpdatesIndicator status={feed.status} message={feed.message} />
+          }
+          lanesControl={
+            <ConfigureLanesButton
+              project={project}
+              customStatuses={boardCols.customStatuses}
+              lanes={boardCols.lanes}
+              onSave={boardCols.setLanes}
+            />
           }
         />
       ) : null}
@@ -840,6 +847,7 @@ function BoardPage() {
           sort={sort}
           groupBy={view}
           nested={nested}
+          columns={boardColumnList}
           onOpen={openBead}
           applyDrop={applyDrop}
         />
@@ -855,19 +863,23 @@ function BoardPage() {
             setOverColumn(null)
           }}
         >
-          <div className="grid min-h-0 flex-1 grid-cols-1 gap-3 pt-2 pb-1 md:grid-cols-2 xl:grid-cols-4">
-            {COLUMNS.map((c) => (
+          <div
+            className={cn(BOARD_GRID_CLASS, 'min-h-0 flex-1 gap-3 pt-2 pb-1')}
+            style={boardGridStyle(boardColumnList.length)}
+          >
+            {boardColumnList.map((c) => (
               <KanbanColumn
                 key={c.key}
                 column={c.key}
-                label={COLUMN_LABEL[c.key]}
+                tone={c.tone}
+                label={c.label}
                 beads={columns[c.key]}
                 onOpen={openBead}
                 nested={nested}
                 highlighted={
                   overColumn === c.key &&
                   activeBead !== null &&
-                  mapStatus(activeBead).column !== c.key
+                  boardColumnOf(activeBead, boardColumnList) !== c.key
                 }
               />
             ))}

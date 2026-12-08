@@ -18,9 +18,15 @@ import { ChevronDown, ChevronRight, Layers } from 'lucide-react'
 import { BeadCard } from '@/components/bead-card'
 import { SubtaskProgress } from '@/components/subtask-progress'
 import { StatusColumnHeader } from '@/components/status-column-header'
+import { BOARD_GRID_CLASS, boardGridStyle } from '@/components/kanban-column'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
-import { isEpic, mapStatus } from '@/lib/types'
+import {
+  boardColumnOf,
+  groupByBoardColumn,
+  isEpic,
+  mapStatus,
+} from '@/lib/types'
 import { pointerFirst } from '@/lib/board-dnd'
 import {
   PRIORITIES,
@@ -33,7 +39,7 @@ import {
 import type { ReactNode } from 'react'
 import type { DragEndEvent, DragOverEvent, DragStartEvent } from '@dnd-kit/core'
 import type { SortKey } from '@/lib/sort'
-import type { Bead, BeadColumn } from '@/lib/types'
+import type { Bead, BoardColumn } from '@/lib/types'
 
 export type SwimlaneGroup = 'epic' | 'priority'
 
@@ -48,36 +54,15 @@ interface BoardSwimlanesProps {
   sort: SortKey
   groupBy: SwimlaneGroup
   nested?: boolean
+  /** Board columns, in order (see `boardColumns`). */
+  columns: BoardColumn[]
   onOpen: (bead: Bead) => void
-  applyDrop: (activeId: string, toColumn: BeadColumn) => void
+  applyDrop: (activeId: string, toColumn: string) => void
 }
 
 const PRIORITY_HINT: Record<number, string> = {
   0: 'highest',
   4: 'lowest',
-}
-
-const COLUMN_KEYS: BeadColumn[] = ['open', 'in_progress', 'blocked', 'closed']
-
-const COLUMN_LABEL: Record<BeadColumn, string> = {
-  open: 'Open',
-  in_progress: 'In progress',
-  blocked: 'Blocked',
-  closed: 'Closed',
-}
-
-function emptyByColumn(): Record<BeadColumn, Bead[]> {
-  return { open: [], in_progress: [], blocked: [], closed: [] }
-}
-
-function groupByColumn(
-  beads: Bead[],
-  compare: (a: Bead, b: Bead) => number,
-): Record<BeadColumn, Bead[]> {
-  const grouped = emptyByColumn()
-  for (const b of beads) grouped[mapStatus(b).column].push(b)
-  for (const key of COLUMN_KEYS) grouped[key].sort(compare)
-  return grouped
 }
 
 function LaneCell({
@@ -87,7 +72,7 @@ function LaneCell({
   nested,
   highlighted,
 }: {
-  column: BeadColumn
+  column: string
   beads: Bead[]
   onOpen: (bead: Bead) => void
   nested: boolean
@@ -125,6 +110,7 @@ function SwimLane({
   childBeads,
   sort,
   nested,
+  columns,
   onOpen,
   applyDrop,
   defaultOpen = true,
@@ -134,13 +120,14 @@ function SwimLane({
   childBeads: Bead[]
   sort: SortKey
   nested: boolean
+  columns: BoardColumn[]
   onOpen: (bead: Bead) => void
-  applyDrop: (activeId: string, toColumn: BeadColumn) => void
+  applyDrop: (activeId: string, toColumn: string) => void
   defaultOpen?: boolean
 }) {
   const [open, setOpen] = useState(defaultOpen)
   const [activeBead, setActiveBead] = useState<Bead | null>(null)
-  const [overColumn, setOverColumn] = useState<BeadColumn | null>(null)
+  const [overColumn, setOverColumn] = useState<string | null>(null)
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
     useSensor(KeyboardSensor, {
@@ -149,20 +136,21 @@ function SwimLane({
   )
 
   const byColumn = useMemo(
-    () => groupByColumn(childBeads, compareBeads(sort)),
-    [childBeads, sort],
+    () => groupByBoardColumn(childBeads, columns, compareBeads(sort)),
+    [childBeads, columns, sort],
   )
   const beadsById = useMemo(() => {
     const map = new Map<string, Bead>()
     for (const b of childBeads) map.set(b.id, b)
     return map
   }, [childBeads])
-  const done = byColumn.closed.length
+  // Done means closed or a custom status of the done category, whatever its column.
+  const done = childBeads.filter((b) => mapStatus(b).column === 'closed').length
 
-  function columnOfId(id: string): BeadColumn | null {
-    if ((COLUMN_KEYS as string[]).includes(id)) return id as BeadColumn
+  function columnOfId(id: string): string | null {
+    if (columns.some((c) => c.key === id)) return id
     const bead = beadsById.get(id)
-    return bead ? mapStatus(bead).column : null
+    return bead ? boardColumnOf(bead, columns) : null
   }
 
   function onDragStart(event: DragStartEvent) {
@@ -247,8 +235,11 @@ function SwimLane({
             setOverColumn(null)
           }}
         >
-          <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4">
-            {COLUMN_KEYS.map((key) => (
+          <div
+            className={cn(BOARD_GRID_CLASS, 'gap-3')}
+            style={boardGridStyle(columns.length)}
+          >
+            {columns.map(({ key }) => (
               <LaneCell
                 key={key}
                 column={key}
@@ -258,7 +249,7 @@ function SwimLane({
                 highlighted={
                   overColumn === key &&
                   activeBead !== null &&
-                  mapStatus(activeBead).column !== key
+                  boardColumnOf(activeBead, columns) !== key
                 }
               />
             ))}
@@ -294,6 +285,7 @@ export function BoardSwimlanes({
   sort,
   groupBy,
   nested = false,
+  columns,
   onOpen,
   applyDrop,
 }: BoardSwimlanesProps) {
@@ -365,12 +357,9 @@ export function BoardSwimlanes({
           : epicLanes
     }
 
-    const totalByColumn = emptyByColumn()
-    for (const b of work) totalByColumn[mapStatus(b).column].push(b)
-
     return {
       lanes: builtLanes,
-      totals: totalByColumn,
+      totals: groupByBoardColumn(work, columns),
       hasAny: builtLanes.length > 0,
     }
   }, [
@@ -383,6 +372,7 @@ export function BoardSwimlanes({
     snoozed,
     groupBy,
     nested,
+    columns,
   ])
 
   if (!hasAny) {
@@ -400,12 +390,18 @@ export function BoardSwimlanes({
   // Both grids reserve the same scrollbar gutter to keep the columns aligned.
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className="grid grid-cols-1 gap-3 overflow-hidden pt-3 pb-2.5 [scrollbar-gutter:stable] md:grid-cols-2 xl:grid-cols-4">
-        {COLUMN_KEYS.map((key) => (
+      <div
+        className={cn(
+          BOARD_GRID_CLASS,
+          'gap-3 overflow-hidden pt-3 pb-2.5 [scrollbar-gutter:stable]',
+        )}
+        style={boardGridStyle(columns.length)}
+      >
+        {columns.map(({ key, label, tone }) => (
           <StatusColumnHeader
             key={key}
-            column={key}
-            label={COLUMN_LABEL[key]}
+            tone={tone}
+            label={label}
             count={totals[key].length}
           />
         ))}
@@ -421,6 +417,7 @@ export function BoardSwimlanes({
               childBeads={lane.children}
               sort={sort}
               nested={nested}
+              columns={columns}
               onOpen={onOpen}
               applyDrop={applyDrop}
             />

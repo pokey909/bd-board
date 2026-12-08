@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { listGroups } from './list-view'
 import type { ListFilters, ListGroupBy } from './list-view'
 
+import { boardColumns } from '@/lib/types'
 import type { Bead } from '@/lib/types'
 
 const NOW = new Date('2026-05-20T12:00:00Z')
@@ -124,5 +125,34 @@ describe('listGroups by priority and status', () => {
     )
 
     expect(groups.map((g) => g.beads[0].id)).toEqual(['open1', 'busy', 'done'])
+  })
+
+  it('gives a custom status lane its own group after In progress', () => {
+    const beads = [
+      bead({ id: 'done', status: 'closed' }),
+      bead({ id: 'stacked', status: 'in_stack', status_category: 'wip' }),
+      bead({ id: 'busy', status: 'in_progress' }),
+    ]
+    const custom = [{ name: 'in_stack', category: 'wip' as const }]
+    const withLane = listGroups({
+      beads,
+      filters: NO_FILTERS,
+      groupBy: 'status',
+      sort: 'priority',
+      now: NOW,
+      columns: boardColumns(custom, ['in_stack']),
+    })
+    expect(withLane.map((g) => [g.key, g.label])).toEqual([
+      ['in_progress', 'In progress'],
+      ['in_stack', 'In stack'],
+      ['closed', 'Closed'],
+    ])
+
+    // Without a lane it sits with In progress, as before.
+    const withoutLane = group(beads, 'status')
+    expect(withoutLane.map((g) => g.beads.map((b) => b.id).sort())).toEqual([
+      ['busy', 'stacked'],
+      ['done'],
+    ])
   })
 })
