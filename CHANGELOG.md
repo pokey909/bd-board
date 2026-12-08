@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- **Status lanes.** A **Lanes** button left of the Priority filter opens a dialog to pick which custom statuses (`status.custom`) get their own board column, placed after In progress in `status.custom` order. Lanes apply to the status, epic and priority boards and to the list grouped by status; dragging a card onto a lane sets that status. The choice is stored per project in the browser. Custom statuses without a lane keep landing in the column of their category.
+- **Configurable lanes.** A **Lanes** button left of the Priority filter opens a dialog listing every status, built-in and custom (`status.custom`). Add a status to the shown lanes with **+**, remove it with **−**, and drag the handles to set the left-to-right order; **Reset to default** restores Open, In progress, Blocked, Closed. Lanes apply to the status, epic and priority boards and to the list grouped by status, and dragging a card onto a lane sets that status. A status without a lane shows in the lane of its built-in column (custom statuses by category); if that lane is hidden too, its beads are left out. A Deferred lane shows snoozed beads without the snoozed toggle. The lanes are stored per project in the browser.
 
 ## [0.2.0] - 2026-11-12
 

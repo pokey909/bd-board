@@ -111,16 +111,18 @@ describe('server input validation', () => {
       id: 'bd-board-a2k',
       status: 'in_progress',
     })
-    expect(() =>
-      parseStatusUpdateInput({
-        project: 'bd-board',
-        id: 'bd-board-a2k',
-        status: 'hooked',
-      }),
-    ).toThrow('Status is invalid')
   })
 
-  it('accepts a custom status name for a status update', () => {
+  it('accepts any status a lane can show, built-in or custom', () => {
+    for (const status of ['hooked', 'deferred', 'pinned']) {
+      expect(
+        parseStatusUpdateInput({
+          project: 'bd-board',
+          id: 'bd-board-a2k',
+          status,
+        }).status,
+      ).toBe(status)
+    }
     expect(
       parseStatusUpdateInput({
         project: 'bd-board',
@@ -128,7 +130,14 @@ describe('server input validation', () => {
         status: 'in_stack',
       }),
     ).toEqual({ project: 'bd-board', id: 'bd-board-a2k', status: 'in_stack' })
-    for (const status of ['-x', 'In_Stack', 'in stack', '', 'deferred']) {
+    for (const status of [
+      '-x',
+      'In_Stack',
+      'in stack',
+      '',
+      '_x',
+      'a'.repeat(65),
+    ]) {
       expect(() =>
         parseStatusUpdateInput({
           project: 'bd-board',

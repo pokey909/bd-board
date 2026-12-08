@@ -10,7 +10,7 @@ https://github.com/user-attachments/assets/3e814641-e899-4881-bd57-a12a606db1d4
 
 - Home across projects: what needs you now (open P0s, blocked or stale work, unreadable projects), projects ordered by urgency, your assigned beads, and recent updates.
 - Project overview: needs attention, epic progress, ready to pick up, in progress, and the latest decisions from Knowledge.
-- Board view grouped by status or by epic swimlanes, with optional columns for custom statuses (**Lanes**).
+- Board view grouped by status or by epic swimlanes, with configurable lanes: pick and order the status columns, built-in or custom (**Lanes**).
 - Priority filtering, text search, and sort controls with URL state.
 - Epic progress from child beads.
 - Bead detail modal with markdown description, acceptance criteria, comments, parent and child navigation.

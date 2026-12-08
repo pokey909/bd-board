@@ -5,14 +5,10 @@ import { Check } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { PriorityBadge } from '@/components/priority-badge'
-import {
-  BUILT_IN_BOARD_COLUMNS,
-  boardColumnOf,
-  isEpic,
-  mapStatus,
-  statusText,
-} from '@/lib/types'
-import type { Bead, BoardColumn } from '@/lib/types'
+import { isEpic, mapStatus, statusText } from '@/lib/types'
+import type { Bead } from '@/lib/types'
+import { boardColumnOf, boardColumns } from '@/lib/board-columns'
+import type { BoardColumn } from '@/lib/board-columns'
 import { isGate } from '@/lib/lease'
 import { dueState } from '@/lib/schedule'
 import { relativeDate } from '@/lib/time'
@@ -52,14 +48,14 @@ export function listGroups({
   groupBy,
   sort,
   now,
-  columns = BUILT_IN_BOARD_COLUMNS,
+  columns = boardColumns(),
 }: {
   beads: Bead[]
   filters: ListFilters
   groupBy: ListGroupBy
   sort: SortKey
   now: Date
-  /** Board columns; status groups follow them, custom status lanes included. */
+  /** Board lanes; status groups follow them (default: the default lanes). */
   columns?: readonly BoardColumn[]
 }): ListGroup[] {
   // Same rules as the board lanes: epics are group headers, never rows.

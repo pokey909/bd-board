@@ -21,12 +21,8 @@ import { StatusColumnHeader } from '@/components/status-column-header'
 import { BOARD_GRID_CLASS, boardGridStyle } from '@/components/kanban-column'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
-import {
-  boardColumnOf,
-  groupByBoardColumn,
-  isEpic,
-  mapStatus,
-} from '@/lib/types'
+import { isEpic, mapStatus } from '@/lib/types'
+import { boardColumnOf, groupByBoardColumn } from '@/lib/board-columns'
 import { pointerFirst } from '@/lib/board-dnd'
 import {
   PRIORITIES,
@@ -39,7 +35,8 @@ import {
 import type { ReactNode } from 'react'
 import type { DragEndEvent, DragOverEvent, DragStartEvent } from '@dnd-kit/core'
 import type { SortKey } from '@/lib/sort'
-import type { Bead, BoardColumn } from '@/lib/types'
+import type { Bead } from '@/lib/types'
+import type { BoardColumn } from '@/lib/board-columns'
 
 export type SwimlaneGroup = 'epic' | 'priority'
 

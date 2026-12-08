@@ -1,38 +1,43 @@
-const PREFIX = 'bdb.status-lanes.v1:'
+const PREFIX = 'bdb.board-lanes.v2:'
 
 /**
- * Which custom statuses get their own board column is a per-device view
- * preference, so it lives in localStorage per project rather than in bd.
- * Anything that is not a list of strings reads as "none".
+ * The board's lanes (which statuses get a column, in order) are a per-device
+ * view preference, so they live in localStorage per project rather than in
+ * bd. Null means "not configured": the board shows its default lanes. An
+ * empty or malformed value reads as not configured too.
  */
-export function parseStoredLanes(raw: string | null): string[] {
-  if (!raw) return []
+export function parseStoredLanes(raw: string | null): string[] | null {
+  if (!raw) return null
   try {
     const value: unknown = JSON.parse(raw)
-    if (!Array.isArray(value)) return []
-    return [...new Set(value.filter((v): v is string => typeof v === 'string'))]
+    if (!Array.isArray(value)) return null
+    const lanes = [
+      ...new Set(value.filter((v): v is string => typeof v === 'string')),
+    ]
+    return lanes.length > 0 ? lanes : null
   } catch {
-    return []
+    return null
   }
 }
 
-/** localStorage throws under file:// and in sandboxed frames; that reads as "none". */
-export function getStoredLanes(project: string): string[] {
+/** localStorage throws under file:// and in sandboxed frames; that reads as not configured. */
+export function getStoredLanes(project: string): string[] | null {
   try {
     return parseStoredLanes(localStorage.getItem(PREFIX + project))
   } catch {
-    return []
+    return null
   }
 }
 
-export function setStoredLanes(project: string, lanes: string[]): void {
+/** Null clears the setting, so the board goes back to its default lanes. */
+export function setStoredLanes(project: string, lanes: string[] | null): void {
   try {
-    if (lanes.length > 0) {
+    if (lanes && lanes.length > 0) {
       localStorage.setItem(PREFIX + project, JSON.stringify(lanes))
     } else {
       localStorage.removeItem(PREFIX + project)
     }
   } catch {
-    // Ignore: lanes are a convenience; the board falls back to the built-in columns.
+    // Ignore: lanes are a convenience; the board falls back to its defaults.
   }
 }

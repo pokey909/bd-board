@@ -3,18 +3,18 @@ import { describe, expect, it } from 'vitest'
 import { parseStoredLanes } from './board-lanes'
 
 describe('parseStoredLanes', () => {
-  it('reads a stored list of status names, without repeats', () => {
-    expect(parseStoredLanes('["in_stack","in_review","in_stack"]')).toEqual([
-      'in_stack',
-      'in_review',
-    ])
+  it('reads a stored lane order, without repeats', () => {
+    expect(parseStoredLanes('["open","in_stack","closed","in_stack"]')).toEqual(
+      ['open', 'in_stack', 'closed'],
+    )
   })
 
-  it('reads nothing, malformed JSON and other shapes as no lanes', () => {
-    expect(parseStoredLanes(null)).toEqual([])
-    expect(parseStoredLanes('')).toEqual([])
-    expect(parseStoredLanes('{not json')).toEqual([])
-    expect(parseStoredLanes('{"in_stack":true}')).toEqual([])
+  it('reads nothing, empty, malformed JSON and other shapes as not configured', () => {
+    expect(parseStoredLanes(null)).toBeNull()
+    expect(parseStoredLanes('')).toBeNull()
+    expect(parseStoredLanes('[]')).toBeNull()
+    expect(parseStoredLanes('{not json')).toBeNull()
+    expect(parseStoredLanes('{"open":true}')).toBeNull()
     expect(parseStoredLanes('[1,"in_stack",null]')).toEqual(['in_stack'])
   })
 })

@@ -56,7 +56,8 @@ import {
   readyExplainFn,
   updateBeadStatusFn,
 } from '@/lib/server'
-import { COLUMNS, boardColumnOf, groupByBoardColumn, isEpic } from '@/lib/types'
+import { COLUMNS, isEpic } from '@/lib/types'
+import { boardColumnOf, groupByBoardColumn } from '@/lib/board-columns'
 import { boardRefetchMs, knowledgeRefetchMs } from '@/lib/polling'
 import { beadMatches, compareBeads } from '@/lib/sort'
 import { cn, toErrorMessage } from '@/lib/utils'
@@ -254,6 +255,9 @@ function BoardPage() {
   const feed = useBeadFeed(project)
   const boardCols = useBoardColumns(project)
   const boardColumnList = boardCols.columns
+  // A Deferred lane shows snoozed beads without the snoozed toggle.
+  const showSnoozed =
+    snoozed || boardColumnList.some((c) => c.key === 'deferred')
 
   const beadsQuery = useQuery({
     queryKey: ['beads', project],
@@ -316,11 +320,11 @@ function BoardPage() {
             ready,
             assignee,
             due,
-            snoozed,
+            showSnoozed,
           ) &&
           (!nested || !bead.parent),
       ),
-    [beads, search, priorities, ready, assignee, nested, due, snoozed],
+    [beads, search, priorities, ready, assignee, nested, due, showSnoozed],
   )
 
   const counts = useMemo(() => {
@@ -399,7 +403,7 @@ function BoardPage() {
           ready,
           assignee,
           due,
-          snoozed,
+          snoozed: showSnoozed,
         },
         groupBy: listGroupBy,
         sort,
@@ -413,7 +417,7 @@ function BoardPage() {
       ready,
       assignee,
       due,
-      snoozed,
+      showSnoozed,
       listGroupBy,
       sort,
       boardColumnList,
@@ -679,7 +683,7 @@ function BoardPage() {
           lanesControl={
             <ConfigureLanesButton
               project={project}
-              customStatuses={boardCols.customStatuses}
+              statuses={boardCols.statuses}
               lanes={boardCols.lanes}
               onSave={boardCols.setLanes}
             />
@@ -843,7 +847,7 @@ function BoardPage() {
           ready={ready}
           assignee={assignee}
           due={due}
-          snoozed={snoozed}
+          snoozed={showSnoozed}
           sort={sort}
           groupBy={view}
           nested={nested}

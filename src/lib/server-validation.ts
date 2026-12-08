@@ -3,7 +3,6 @@ import { parseViews, queryTextError, VIEWS_KV_KEY } from './views.ts'
 import { LABEL_RE } from './labels.ts'
 import { isRelationKind, isRemovableRelation } from './relations.ts'
 import type { RelationKind, RemovableRelationKind } from './relations'
-import { BUILT_IN_STATUSES } from './types.ts'
 import type { BeadColumn, BeadUpdate, BulkPatch } from './types'
 
 const PROJECT_RE = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$/
@@ -14,8 +13,8 @@ const STATUSES = new Set<BeadColumn>([
   'blocked',
   'closed',
 ])
-/** A custom status name, as `status.custom` allows it. */
-const CUSTOM_STATUS_RE = /^[a-z][a-z0-9_]{0,63}$/
+/** A status name: bd's built-in ones and what `status.custom` allows. */
+const STATUS_NAME_RE = /^[a-z][a-z0-9_]{0,63}$/
 /** bd's issue types (bug, feature, task, epic, chore, decision, spike, story, milestone) and custom ones share this token rule. */
 const ISSUE_TYPE_RE = /^[^\s,-][^\s,]{0,39}$/
 
@@ -104,14 +103,11 @@ export function parseBeadInput(input: unknown): {
 }
 
 /**
- * A board column's status: a built-in column, or a custom status (dropping a
- * card on its lane). bd rejects names that are not in `status.custom`.
+ * A board lane's status: a built-in status or a custom one (dropping a card
+ * on its lane). bd rejects names that are not in `status.custom`.
  */
 function isBoardStatus(status: string): boolean {
-  if (STATUSES.has(status as BeadColumn)) return true
-  return (
-    CUSTOM_STATUS_RE.test(status) && !Object.hasOwn(BUILT_IN_STATUSES, status)
-  )
+  return STATUSES.has(status as BeadColumn) || STATUS_NAME_RE.test(status)
 }
 
 export function parseStatusUpdateInput(input: unknown): {
